@@ -1,0 +1,282 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // Helper function to check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Helper function to check if user is an admin
+    function isAdmin() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/admins/$(request.auth.uid));
+    }
+    
+    // Helper function to check admin role level
+    function hasRole(role) {
+      return isAdmin() && 
+             get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role == role;
+    }
+    
+    // Helper function to check if user has one of the specified roles
+    function hasAnyRole(roles) {
+      return isAdmin() && 
+             get(/databases/$(database)/documents/admins/$(request.auth.uid)).data.role in roles;
+    }
+    
+    // Super admin can do everything
+    function isSuperAdmin() {
+      return hasRole('super_admin');
+    }
+    
+    // Manager or above
+    function isManagerOrAbove() {
+      return hasAnyRole(['super_admin', 'manager']);
+    }
+    
+    // Staff or above (includes all admin roles)
+    function isStaffOrAbove() {
+      return hasAnyRole(['super_admin', 'manager', 'staff']);
+    }
+    
+    // Admin users collection
+    match /admins/{adminId} {
+      // Only super admin can read/write admin records
+      allow read: if isAuthenticated() && (request.auth.uid == adminId || isSuperAdmin());
+      allow create: if isSuperAdmin();
+      allow update: if isSuperAdmin() || (request.auth.uid == adminId && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'permissions']));
+      allow delete: if isSuperAdmin();
+    }
+    
+    // Products collection
+    match /products/{productId} {
+      // Anyone can read products
+      allow read: if true;
+      
+      // Only staff and above can create/update products
+      allow create: if isStaffOrAbove();
+      allow update: if isStaffOrAbove();
+      
+      // Only managers and above can delete products
+      allow delete: if isManagerOrAbove();
+      
+      // Product variants subcollection
+      match /variants/{variantId} {
+        allow read: if true;
+        allow write: if isStaffOrAbove();
+      }
+      
+      // Product reviews subcollection
+      match /reviews/{reviewId} {
+        allow read: if true;
+        // Users can create reviews, admins can update/delete
+        allow create: if isAuthenticated();
+        allow update, delete: if isStaffOrAbove() || request.auth.uid == resource.data.userId;
+      }
+    }
+    
+    // Categories collection
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isManagerOrAbove();
+    }
+    
+    // Orders collection
+    match /orders/{orderId} {
+      // Customers can read their own orders, admins can read all
+      allow read: if isAuthenticated() && 
+                    (request.auth.uid == resource.data.uid || isStaffOrAbove());
+      
+      // Customers can create orders
+      allow create: if isAuthenticated();
+      
+      // Only staff and above can update orders
+      allow update: if isStaffOrAbove();
+      
+      // Only managers and above can delete orders
+      allow delete: if isManagerOrAbove();
+      
+      // Order items subcollection
+      match /items/{itemId} {
+        allow read: if isAuthenticated() && 
+                      (request.auth.uid == get(/databases/$(database)/documents/orders/$(orderId)).data.uid || isStaffOrAbove());
+        allow write: if isStaffOrAbove();
+      }
+      
+      // Order status history subcollection
+      match /statusHistory/{historyId} {
+        allow read: if isAuthenticated();
+        allow create: if isStaffOrAbove();
+        allow update, delete: if isManagerOrAbove();
+      }
+    }
+    
+    // Inventory collection
+    match /inventory/{itemId} {
+      allow read: if isStaffOrAbove();
+      allow create: if isStaffOrAbove();
+      allow update: if isStaffOrAbove();
+      allow delete: if isManagerOrAbove();
+      
+      // Inventory logs subcollection
+      match /logs/{logId} {
+        allow read: if isStaffOrAbove();
+        allow create: if isStaffOrAbove();
+        allow update, delete: if isManagerOrAbove();
+      }
+    }
+    
+    // Inventory logs (top-level for querying) - matches Cloud Functions collection name
+    match /inventory_logs/{logId} {
+      allow read: if isStaffOrAbove();
+      allow create: if isStaffOrAbove();
+      allow update, delete: if isManagerOrAbove();
+    }
+    
+    // Customers/Users collection
+    match /users/{userId} {
+      // Users can read/update their own profile, admins can read all
+      allow read: if isAuthenticated() && 
+                    (request.auth.uid == userId || isStaffOrAbove());
+      allow create: if isAuthenticated() && request.auth.uid == userId;
+      allow update: if isAuthenticated() && 
+                      (request.auth.uid == userId || isStaffOrAbove());
+      allow delete: if isManagerOrAbove();
+      
+      // User addresses subcollection
+      match /addresses/{addressId} {
+        allow read, write: if isAuthenticated() && 
+                             (request.auth.uid == userId || isStaffOrAbove());
+      }
+      
+      // User wishlist subcollection
+      match /wishlist/{itemId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+      
+      // User cart subcollection
+      match /cart/{itemId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+    }
+    
+    // Notifications collection
+    match /notifications/{notificationId} {
+      // Users can read their own notifications, admins can read all
+      allow read: if isAuthenticated() && 
+                    (request.auth.uid == resource.data.userId || isStaffOrAbove());
+      allow create: if isStaffOrAbove();
+      allow update: if isAuthenticated() && 
+                      (request.auth.uid == resource.data.userId || isStaffOrAbove());
+      allow delete: if isManagerOrAbove();
+    }
+    
+    // Admin notifications collection (for admin-only alerts)
+    match /adminNotifications/{notificationId} {
+      allow read: if isStaffOrAbove();
+      allow create: if isStaffOrAbove();
+      allow update: if isStaffOrAbove();
+      allow delete: if isManagerOrAbove();
+    }
+    
+    // Admin notifications with underscore (for admin-only alerts)
+    match /admin_notifications/{notificationId} {
+      allow read: if isStaffOrAbove();
+      allow create: if isStaffOrAbove();
+      allow update: if isStaffOrAbove();
+      allow delete: if isManagerOrAbove();
+    }
+    
+    // Analytics collection (aggregated data)
+    match /analytics/{docId} {
+      allow read: if isStaffOrAbove();
+      // Analytics should be written by Cloud Functions only
+      allow write: if false;
+    }
+    
+    // Daily analytics subcollection
+    match /analytics/{docId}/daily/{dayId} {
+      allow read: if isStaffOrAbove();
+      allow write: if false;
+    }
+    
+    // Settings collection
+    match /settings/{settingId} {
+      allow read: if isStaffOrAbove();
+      allow write: if isManagerOrAbove();
+    }
+    
+    // Coupons/Promotions collection
+    match /coupons/{couponId} {
+      allow read: if true; // Everyone can read to validate coupons
+      allow create, update: if isStaffOrAbove();
+      allow delete: if isManagerOrAbove();
+    }
+    
+    // Banners collection
+    match /banners/{bannerId} {
+      allow read: if true;
+      allow create, update, delete: if isStaffOrAbove();
+    }
+    
+    // Top-level Carts collection (used by main app)
+    match /carts/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      
+      match /items/{itemId} {
+        allow read, write: if isAuthenticated() && request.auth.uid == userId;
+      }
+    }
+    
+    // Top-level Wishlists collection (used by main app)
+    match /wishlists/{userId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Top-level Reviews collection (used by main app)
+    match /reviews/{reviewId} {
+      allow read: if true;
+      allow create: if isAuthenticated();
+      allow update, delete: if isAuthenticated() && 
+                              (request.auth.uid == resource.data.userId || isStaffOrAbove());
+    }
+    
+    // Top-level Addresses collection (used by main app)
+    match /addresses/{addressId} {
+      allow read, write: if isAuthenticated() && request.auth.uid == resource.data.userId;
+    }
+    
+    // Order history logs
+    match /order_history/{historyId} {
+      allow read, write: if isStaffOrAbove();
+    }
+    
+    // Shipping methods collection
+    match /shippingMethods/{methodId} {
+      allow read: if true;
+      allow write: if isManagerOrAbove();
+    }
+    
+    // Payment methods collection
+    match /paymentMethods/{methodId} {
+      allow read: if true;
+      allow write: if isSuperAdmin();
+    }
+    
+    // Daily stats (written by Cloud Functions aggregateDailyStats)
+    match /daily_stats/{dateId} {
+      allow read: if isStaffOrAbove();
+      allow write: if false; // Only Cloud Functions can write
+    }
+    
+    // Audit logs collection (for tracking admin actions)
+    match /auditLogs/{logId} {
+      allow read: if isManagerOrAbove();
+      allow create: if isStaffOrAbove();
+      // Audit logs should not be modified or deleted
+      allow update, delete: if false;
+    }
+  }
+}

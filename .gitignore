@@ -1,0 +1,111 @@
+# Miscellaneous
+*.class
+*.log
+*.pyc
+*.swp
+.DS_Store
+.atom/
+.build/
+.buildlog/
+.history
+.svn/
+.swiftpm/
+migrate_working_dir/
+
+# IntelliJ related
+*.iml
+*.ipr
+*.iws
+.idea/
+
+# The .vscode folder contains launch configuration and tasks you configure in
+# VS Code which you may wish to be included in version control, so this line
+# is commented out by default.
+#.vscode/
+
+# Flutter/Dart/Pub related
+**/doc/api/
+**/ios/Flutter/.last_build_id
+.dart_tool/
+.flutter-plugins-dependencies
+.pub-cache/
+.pub/
+/build/
+/coverage/
+
+# Symbolication related
+app.*.symbols
+
+# Obfuscation related
+app.*.map.json
+
+# Android Studio will place build artifacts here
+/android/app/debug
+/android/app/profile
+/android/app/release
+
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+
+# Cloud Functions
+node_modules/
+scripts/node_modules/
+functions/node_modules/
+functions/lib/
+functions/*.log
+functions/.env
+functions/.env.local
+
+# Admin Cloud Functions
+web_admin/functions/node_modules/
+web_admin/functions/lib/
+web_admin/functions/*.log
+
+# Environment files - NEVER commit these
+.env
+.env.local
+.env.*.local
+*.env
+
+# Firebase config (regenerate with flutterfire configure)
+# Uncomment if you want to exclude from repo
+# lib/src/core/config/firebase_options.dart
+
+# Secrets and keys
+*.keystore
+*.jks
+key.properties
+google-services.json
+GoogleService-Info.plist
+
+# Generated files
+*.g.dart
+*.freezed.dart
+
+# Test coverage
+coverage/
+lcov.info
+
+# Build outputs
+*.apk
+*.aab
+*.ipa
+*.app.dSYM.zip
+
+# Web build
+/web/flutter_bootstrap.js
+/web/main.dart.js
+/web/main.dart.js.deps
+/web/main.dart.js.map
+
+# macOS
+*.dmg
+
+# Signing keys - KEEP THESE SECURE!
+android/key.properties
+android/app/upload-keystore.jks
+android/app/*.keystore
+*.jks
+serviceAccountKey.json

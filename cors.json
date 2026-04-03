@@ -1,0 +1,8 @@
+[
+  {
+    "origin": ["https://shopistr.com", "https://www.shopistr.com", "https://shopistr-519cd.web.app", "https://shopistr-519cd.firebaseapp.com", "https://shopistr-admin.web.app"],
+    "method": ["GET", "HEAD", "PUT", "POST", "DELETE"],
+    "maxAgeSeconds": 3600,
+    "responseHeader": ["Content-Type", "Access-Control-Allow-Origin"]
+  }
+]
